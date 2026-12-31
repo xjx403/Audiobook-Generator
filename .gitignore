@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+
+# Environment & Secrets
+.env
+.env.local
+
+# Runtime workspace & generated outputs
+workspace/
+output/
+data/audiobook/
+*.mp3
+*.m4b
+*.wav
+*.srt
+*.zip
+
+# IDE & OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
