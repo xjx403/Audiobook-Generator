@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Audiobook Studio v2.0 — 多引擎 AI 有声书与多角色有声剧制作台</title>
+  <meta name="description" content="支持 10 大主流语音合成 API、本地开源 TTS 与阶段 3 AI 多角色有声剧导演的有声书制作平台，输出 MP3、带章节书签 M4B 与同步 SRT 字幕。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="studio-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <h1 class="brand-title">Audiobook Studio</h1>
+          <p class="brand-sub">多引擎有声书 &amp; AI 多角色有声剧制作台 · v2.0</p>
+        </div>
+      </div>
+
+      <nav class="studio-nav" aria-label="工作流步骤">
+        <button id="nav-import" class="nav-tab active" data-view="import">
+          <span class="step-num">01</span>导入与分章
+        </button>
+        <button id="nav-drama" class="nav-tab" data-view="drama">
+          <span class="step-num">02</span>多角色导演台
+        </button>
+        <button id="nav-studio" class="nav-tab" data-view="studio">
+          <span class="step-num">03</span>语音合成与导出
+        </button>
+        <button id="nav-catalog" class="nav-tab" data-view="catalog">
+          <span class="step-num">API</span>2026 TTS 选型库
+        </button>
+      </nav>
+
+      <div class="project-indicator" id="project-indicator">
+        <span class="indicator-label">当前项目</span>
+        <strong id="active-book-title">尚未载入书籍</strong>
+      </div>
+    </div>
+  </header>
+
+  <main class="studio-main">
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- VIEW 1: IMPORT & CHAPTERS -->
+    <section id="view-import" class="studio-view active">
+      <div class="view-intro">
+        <div>
+          <h2>导入书稿与智能分章</h2>
+          <p>自动识别 UTF-8 / GB18030(GBK) 编码的 TXT、Markdown 与 EPUB 电子书，按中英文标点自然断句。</p>
+        </div>
+        <div class="intro-actions">
+          <button id="btn-load-sample" class="btn btn-secondary">载入多角色示范剧本</button>
+          <select id="select-existing-project" class="select-compact" aria-label="切换已有项目">
+            <option value="">切换历史项目...</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="split-layout">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>上传文件或粘贴正文</h3>
+            <span class="meta-tag">.txt / .epub / .md</span>
+          </div>
+
+          <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="点击或拖拽上传电子书">
+            <input id="file-input" type="file" accept=".txt,.md,.markdown,.epub" hidden />
+            <p class="dropzone-title">拖拽电子书到此处，或点击选择本地文件</p>
+            <p class="dropzone-hint">支持网文 GBK/UTF-8 TXT、带封面 EPUB、Markdown 章节文档</p>
+          </div>
+
+          <div class="divider-label"><span>或直接粘贴文本</span></div>
+
+          <div class="form-row">
+            <label class="field">
+              <span>书名</span>
+              <input id="import-title" type="text" placeholder="例如：听雨楼夜话" />
+            </label>
+            <label class="field">
+              <span>作者</span>
+              <input id="import-author" type="text" placeholder="例如：佚名" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>正文内容</span>
+            <textarea id="import-text" rows="10" placeholder="粘贴小说或文章正文，包含“第一章 ...”或“Chapter 1 ...”将自动分章..."></textarea>
+          </label>
+
+          <label class="field">
+            <span>自定义分章正则（可选）</span>
+            <input id="import-regex" type="text" class="mono" placeholder="留空使用内置中英文全能章节规则" />
+          </label>
+
+          <div class="panel-actions">
+            <button id="btn-import-text" class="btn btn-primary">解析文本并创建项目</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>章节目录审阅</h3>
+            <span id="chapter-summary" class="meta-tag">0 章 · 0 字</span>
+          </div>
+
+          <div id="chapters-empty" class="empty-state">
+            <p>导入电子书或点击右上角「载入多角色示范剧本」后，这里将展示完整章节列表与正文编辑器。</p>
+          </div>
+
+          <div id="chapters-workspace" class="hidden">
+            <div class="chapter-list" id="chapter-list"></div>
+
+            <div id="chapter-editor" class="chapter-editor hidden">
+              <div class="form-row">
+                <label class="field">
+                  <span>章节标题</span>
+                  <input id="edit-chapter-title" type="text" />
+                </label>
+              </div>
+              <label class="field">
+                <span>章节正文（可现场修改错别字或删去广告）</span>
+                <textarea id="edit-chapter-content" rows="8"></textarea>
+              </label>
+              <div class="panel-actions between">
+                <button id="btn-save-chapters" class="btn btn-secondary">保存章节修改</button>
+                <button id="btn-goto-drama" class="btn btn-primary">下一步：进入多角色导演台 →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: STAGE 3 AI DRAMA DIRECTOR -->
+    <section id="view-drama" class="studio-view">
+      <div class="view-intro">
+        <div>
+          <h2>阶段 3：AI 多角色有声剧导演台</h2>
+          <p>自动区分旁白与角色对话、标注 11 种情绪、维护全书一致的角色配音表，支持跨 TTS 引擎混搭角色声线。</p>
+        </div>
+        <div class="mode-switch" role="radiogroup" aria-label="生成模式">
+          <button id="mode-narrator" class="mode-btn" data-mode="narrator">单人旁白模式</button>
+          <button id="mode-drama" class="mode-btn active" data-mode="drama">AI 多角色有声剧</button>
+        </div>
+      </div>
+
+      <div class="panel director-bar">
+        <div class="director-grid">
+          <label class="field">
+            <span>导演解析引擎</span>
+            <select id="director-engine">
+              <option value="heuristic">零 Key 本地智能导演（开箱即用 · 规则+情绪推断）</option>
+              <option value="llm">LLM AI 导演（DeepSeek / OpenAI / Qwen / Ollama 深度解析）</option>
+            </select>
+          </label>
+          <label class="field llm-only hidden">
+            <span>LLM Base URL</span>
+            <input id="llm-base-url" type="text" class="mono" value="https://api.deepseek.com/v1" />
+          </label>
+          <label class="field llm-only hidden">
+            <span>LLM 模型</span>
+            <input id="llm-model" type="text" class="mono" value="deepseek-chat" />
+          </label>
+          <label class="field llm-only hidden">
+            <span>LLM API Key（留空读环境变量 LLM_API_KEY）</span>
+            <input id="llm-api-key" type="password" placeholder="sk-..." />
+          </label>
+        </div>
+        <div class="panel-actions between">
+          <span class="hint-text" id="director-hint">本地智能导演可零成本自动拆分对话、识别说话人及情绪；开启 LLM 导演对复杂长对话和隐含主语更精准。</span>
+          <button id="btn-run-director" class="btn btn-primary">一键拆解多角色剧本</button>
+        </div>
+      </div>
+
+      <div class="split-layout drama-split">
+        <!-- Left: Cast Registry -->
+        <div class="panel">
+          <div class="panel-header">
+            <h3>全书角色配音表（Cast）</h3>
+            <button id="btn-save-cast" class="btn btn-small btn-secondary">保存配音表</button>
+          </div>
+          <div id="cast-list" class="cast-list">
+            <div class="empty-state"><p>点击「一键拆解多角色剧本」后，自动提取角色并分配专属声线。</p></div>
+          </div>
+        </div>
+
+        <!-- Right: Line-by-line Script Editor -->
+        <div class="panel">
+          <div class="panel-header">
+            <h3>逐句台词剧本</h3>
+            <div class="inline-controls">
+              <select id="script-chapter-select" class="select-compact" aria-label="选择章节剧本"></select>
+              <button id="btn-save-script" class="btn btn-small btn-secondary">保存本集剧本</button>
+            </div>
+          </div>
+          <div id="script-lines" class="script-lines">
+            <div class="empty-state"><p>拆解后可在此调整每句台词的说话人、情绪标签、表演指令，并支持单句实时试听。</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: TTS ENGINE & SYNTHESIS STUDIO -->
+    <section id="view-studio" class="studio-view">
+      <div class="view-intro">
+        <div>
+          <h2>语音合成台与全格式导出</h2>
+          <p>支持 10 大云端/本地语音引擎、异步并发重试、断点续传、单章重生成，一键输出 MP3 / M4B 章节有声书 / SRT 字幕 / ZIP。</p>
+        </div>
+        <button id="btn-start-generate" class="btn btn-primary btn-large">开始合成有声书</button>
+      </div>
+
+      <div class="split-layout">
+        <!-- Left: Engine + Export Config -->
+        <div class="panel">
+          <div class="panel-header">
+            <h3>默认语音合成引擎</h3>
+            <span id="provider-status-pill" class="meta-tag">免费可用</span>
+          </div>
+
+          <div class="form-row">
+            <label class="field">
+              <span>TTS 引擎</span>
+              <select id="tts-provider"></select>
+            </label>
+            <label class="field">
+              <span>模型版本</span>
+              <select id="tts-model"></select>
+            </label>
+          </div>
+
+          <div class="form-row">
+            <label class="field">
+              <span>默认旁白音色（或填自定义 Voice / Reference ID）</span>
+              <select id="tts-voice"></select>
+            </label>
+            <label class="field">
+              <span>自定义音色 ID（克隆音色/社区 ID 覆盖）</span>
+              <input id="tts-custom-voice" type="text" class="mono" placeholder="留空使用左侧选择" />
+            </label>
+          </div>
+
+          <div id="provider-auth-box" class="auth-box hidden">
+            <div class="form-row">
+              <label class="field">
+                <span id="api-key-label">API Key（留空读取 .env 环境变量）</span>
+                <input id="tts-api-key" type="password" placeholder="仅用于当前会话，不会明文写入磁盘" />
+              </label>
+              <label class="field">
+                <span>Base URL（可选，支持国内/海外站或本地端口）</span>
+                <input id="tts-base-url" type="text" class="mono" placeholder="默认使用官方地址" />
+              </label>
+            </div>
+            <div id="provider-extra-row" class="form-row hidden">
+              <label class="field">
+                <span id="extra-field-label">扩展参数</span>
+                <input id="tts-extra-value" type="text" class="mono" />
+              </label>
+            </div>
+            <p id="provider-note" class="hint-text"></p>
+          </div>
+
+          <div class="sliders-grid">
+            <label class="field">
+              <span>语速 <strong id="speed-val" class="mono">1.00x</strong></span>
+              <input id="tts-speed" type="range" min="0.6" max="1.6" step="0.05" value="1.0" />
+            </label>
+            <label class="field">
+              <span>音量 <strong id="volume-val" class="mono">1.00x</strong></span>
+              <input id="tts-volume" type="range" min="0.5" max="1.5" step="0.05" value="1.0" />
+            </label>
+            <label class="field">
+              <span>音调 <strong id="pitch-val" class="mono">0</strong></span>
+              <input id="tts-pitch" type="range" min="-10" max="10" step="1" value="0" />
+            </label>
+          </div>
+
+          <div class="preview-strip">
+            <input id="preview-text" type="text" value="细雨打在听雨楼的青瓦上，茶香混着淡淡的铁锈味在空气中弥漫。" />
+            <select id="preview-emotion" class="select-compact" aria-label="试听情绪"></select>
+            <button id="btn-preview-voice" class="btn btn-secondary">试听音色</button>
+          </div>
+
+          <hr class="section-rule" />
+
+          <div class="panel-header compact">
+            <h3>母带封装与并发选项</h3>
+          </div>
+          <div class="checkbox-grid">
+            <label class="check-item"><input id="opt-m4b" type="checkbox" checked /> 导出带章节书签的 <strong>.m4b</strong> 有声书</label>
+            <label class="check-item"><input id="opt-srt" type="checkbox" checked /> 导出同步 <strong>.srt</strong> 字幕（含角色名）</label>
+            <label class="check-item"><input id="opt-resume" type="checkbox" checked /> 断点续传（跳过已合成章节）</label>
+            <label class="check-item"><input id="opt-normalize" type="checkbox" /> EBU R128 响度均衡</label>
+          </div>
+          <div class="form-row compact-row">
+            <label class="field">
+              <span>并发数</span>
+              <input id="opt-concurrency" type="number" min="1" max="10" value="3" />
+            </label>
+            <label class="field">
+              <span>换角停顿 (ms)</span>
+              <input id="opt-speaker-pause" type="number" min="0" max="2000" step="50" value="480" />
+            </label>
+            <label class="field">
+              <span>码率</span>
+              <select id="opt-bitrate">
+                <option value="96k">96 kbps</option>
+                <option value="128k" selected>128 kbps</option>
+                <option value="192k">192 kbps</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <!-- Right: Progress & Downloads -->
+        <div class="panel">
+          <div class="panel-header">
+            <h3>合成进度与成品交付</h3>
+            <span id="job-status-badge" class="status-pill idle">等待启动</span>
+          </div>
+
+          <div class="progress-summary">
+            <div class="progress-meta">
+              <span id="progress-message">配置好引擎后，点击右上角「开始合成有声书」。</span>
+              <span id="progress-ratio" class="mono">0 / 0</span>
+            </div>
+            <div class="progress-track">
+              <div id="progress-bar" class="progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div id="bundle-downloads" class="bundle-downloads hidden">
+            <a id="dl-m4b" class="btn btn-primary hidden" href="#" download>下载整本 M4B 有声书</a>
+            <a id="dl-zip" class="btn btn-secondary hidden" href="#" download>打包下载全部 ZIP (MP3+SRT+M4B)</a>
+          </div>
+
+          <div id="chapter-results" class="chapter-results">
+            <div class="empty-state"><p>合成完成后，各章节 MP3、同步字幕 SRT、在线播放与单章重生成按钮会显示在这里。</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: 2026 TTS API MARKET CATALOG -->
+    <section id="view-catalog" class="studio-view">
+      <div class="view-intro">
+        <div>
+          <h2>2026 主流语音合成 API 与开源 TTS 选型图谱</h2>
+          <p>覆盖全球顶级商用接口、中文小说最强情感引擎及可私有化零成本部署的开源权重模型，全部均已内置适配器，可一键切换。</p>
+        </div>
+        <div class="filter-bar" id="catalog-filters">
+          <button class="filter-chip active" data-filter="all">全部引擎</button>
+          <button class="filter-chip" data-filter="commercial_cn">中文最强梯队</button>
+          <button class="filter-chip" data-filter="commercial_global">海外顶级梯队</button>
+          <button class="filter-chip" data-filter="free">免费 / 开源兼容</button>
+        </div>
+      </div>
+
+      <div id="catalog-grid" class="catalog-grid"></div>
+
+      <div class="panel oss-panel">
+        <div class="panel-header">
+          <h3>2026 值得私有化自建的 7 大开源 TTS 模型（通过「OpenAI 兼容接口」一键接入）</h3>
+          <span class="meta-tag">边际成本趋近于 0</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>开源模型</th>
+                <th>开源协议</th>
+                <th>语种支持</th>
+                <th>显存门槛</th>
+                <th>克隆 / 情绪</th>
+                <th>核心优势</th>
+              </tr>
+            </thead>
+            <tbody id="oss-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Sticky Audition Player -->
+  <aside id="audition-bar" class="audition-bar hidden" aria-label="音频试听播放器">
+    <div class="audition-inner">
+      <div class="audition-meta">
+        <span class="audition-label">正在播放</span>
+        <strong id="audition-title">音频试听</strong>
+      </div>
+      <audio id="audition-audio" controls></audio>
+      <button id="btn-close-audition" class="btn-icon" aria-label="关闭播放器">×</button>
+    </div>
+  </aside>
+
+  <script src="/app.js"></script>
+</body>
+</html>
